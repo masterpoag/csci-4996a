@@ -23,6 +23,8 @@ ServerNetworkGlobal="*uid://00gvu6jlwtxj"
 
 [display]
 
+window/size/viewport_width=1527
+window/size/viewport_height=1224
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

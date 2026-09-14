@@ -31,6 +31,11 @@ text = "Join Game"
 layout_mode = 2
 text = "Quit"
 
+[node name="Tetris" type="Button" parent="MarginContainer/VBoxContainer" unique_id=1756519558]
+layout_mode = 2
+text = "Tetris"
+
 [connection signal="pressed" from="MarginContainer/VBoxContainer/Server" to="." method="_on_server_pressed"]
 [connection signal="pressed" from="MarginContainer/VBoxContainer/Client" to="." method="_on_client_pressed"]
 [connection signal="pressed" from="MarginContainer/VBoxContainer/Quit" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="MarginContainer/VBoxContainer/Tetris" to="." method="_on_tetris_pressed"]
