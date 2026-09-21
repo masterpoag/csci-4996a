@@ -3,6 +3,8 @@ class_name PacketInfo
 enum PACKET_TYPE {
 	ID_ASSIGNMENT = 0,
 	POSITION = 10,
+	ROW_STATE = 20,
+	ROW_CLEAR = 21,
 }
 
 var packet_type = PACKET_TYPE

@@ -3,6 +3,7 @@ extends Node
 signal handle_local_id_assignment(local_id: int)
 signal handle_remote_id_assignment(remote_id: int)
 signal handle_player_position(player_position: PositionPacket)
+signal handle_shared_row_clear(row: int)
 
 var id: int = -1
 var remote_ids: Array[int]
@@ -17,6 +18,8 @@ func on_client_packet(data: PackedByteArray) -> void:
 			manage_ids(IDAssignment.create_from_data(data))
 		PacketInfo.PACKET_TYPE.POSITION:
 			handle_player_position.emit(PositionPacket.create_from_data(data))
+		PacketInfo.PACKET_TYPE.ROW_CLEAR:
+			handle_shared_row_clear.emit(RowClearPacket.create_from_data(data).row)
 		_:
 			push_error("Packet type with index ",data[0], " Unhandled!")
 
