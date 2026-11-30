@@ -55,7 +55,7 @@ while IFS= read -r -d '' src; do
 done < <(find "$FILES_DIR" -type f -print0)
 
 if [[ $DRY_RUN -eq 1 ]]; then
-  echo "[dry-run] would rebuild: ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo"
+  echo "[dry-run] would rebuild (with their workspace dependencies): ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo"
   exit 0
 fi
 
@@ -68,7 +68,7 @@ if [[ -d "$WS" ]]; then
   source /opt/ros/humble/setup.bash
   set -u
   export GZ_VERSION=harmonic
-  (cd "$WS" && colcon build --packages-select ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo)
+  (cd "$WS" && colcon build --packages-up-to ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo)
   echo "Build complete. Source before running: source $WS/install/setup.bash"
 else
   echo "Workspace $WS not found; skipped colcon build." >&2
