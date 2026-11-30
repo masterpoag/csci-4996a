@@ -1,6 +1,6 @@
 # ArduPilot + Gazebo Sim + ROS 2 + SLAM Toolbox: Setup Manual
 
-Raytheon Autonomous Vehicle Challenge (AVC) simulation for CSCI 487: Senior Project.
+Raytheon Autonomous Vehicle Challenge (AVC) simulation for CSCI 4996A: Senior Project.
 A simulated ArduCopter UAV and ArduRover UGV run in Gazebo Sim, controlled from Python over MAVLink.
 
 - **Repository:** https://github.com/masterpoag/csci-4996a
