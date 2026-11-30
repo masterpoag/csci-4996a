@@ -151,6 +151,11 @@ if ! command -v microxrceddsgen >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ ! -d "$WS/src/micro-ROS-Agent" ]]; then
+  git clone -b humble https://github.com/micro-ROS/micro_ros_msgs.git "$WS/src/micro_ros_msgs"
+  git clone -b humble https://github.com/micro-ROS/micro-ROS-Agent.git "$WS/src/micro-ROS-Agent"
+fi
+
 WS="${ARDU_WS:-$INSTALL_ROOT/ardu_ws}"
 if [[ -d "$WS" ]]; then
   echo "Rebuilding ROS workspace at $WS ..."
