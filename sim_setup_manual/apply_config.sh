@@ -1,22 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Applies the exact sim configuration captured from /home/raytheon.
+# Applies the sim configuration captured from /home/raytheon.
 # Run from anywhere: ./apply_config.sh [--dry-run]
+#
+# The files/ directory holds paths RELATIVE TO THE HOME FOLDER, for example:
+#   files/ardu_ws/src/ardupilot_gazebo/config/gazebo-iris-gimbal.parm
+#   files/Documents/raytheon-avc-project/UV/ROS2/noGPSMission.py
+# Each file is installed under INSTALL_ROOT (default: $HOME, which must be
+# /home/raytheon). Do not run this script with sudo.
 
 DRY_RUN=0
 if [[ "${1:-}" == "--dry-run" ]]; then
   DRY_RUN=1
 fi
 
+if [[ $EUID -eq 0 ]]; then
+  echo "Do not run this script as root or with sudo; it would create root-owned files." >&2
+  exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FILES_DIR="$SCRIPT_DIR/files"
-TARGET_ROOT="/"
+INSTALL_ROOT="${INSTALL_ROOT:-$HOME}"
+INSTALL_ROOT="${INSTALL_ROOT%/}"
+
+if [[ ! -d "$FILES_DIR" ]]; then
+  echo "Missing files directory: $FILES_DIR" >&2
+  exit 1
+fi
+
+if [[ "$INSTALL_ROOT" != "/home/raytheon" ]]; then
+  echo "Warning: installing under $INSTALL_ROOT, not /home/raytheon." >&2
+  echo "The launch files and scripts expect /home/raytheon; use a user named raytheon." >&2
+fi
+echo "Installing into: $INSTALL_ROOT"
 
 copy_file() {
   local src="$1"
   local rel="${src#"$FILES_DIR"/}"
-  local dst="$TARGET_ROOT$rel"
+  local dst="$INSTALL_ROOT/$rel"
   if [[ $DRY_RUN -eq 1 ]]; then
     echo "[dry-run] install -D \"$src\" \"$dst\""
     return
@@ -24,11 +47,6 @@ copy_file() {
   install -D -m "$(stat -c '%a' "$src")" "$src" "$dst"
   echo "installed $dst"
 }
-
-if [[ ! -d "$FILES_DIR" ]]; then
-  echo "Missing files directory: $FILES_DIR" >&2
-  exit 1
-fi
 
 while IFS= read -r -d '' src; do
   copy_file "$src"
@@ -39,8 +57,8 @@ if [[ $DRY_RUN -eq 1 ]]; then
   exit 0
 fi
 
-# Rebuild affected packages. Adjust paths if your workspace differs.
-WS="${ARDU_WS:-/home/raytheon/ardu_ws}"
+# Rebuild affected packages. Adjust ARDU_WS if your workspace differs.
+WS="${ARDU_WS:-$INSTALL_ROOT/ardu_ws}"
 if [[ -d "$WS" ]]; then
   echo "Rebuilding ROS workspace at $WS ..."
   # shellcheck disable=SC1091
