@@ -1,0 +1,54 @@
+apply_config.sh
+files/ardu_ws/src/ardupilot_gazebo/config/gazebo-iris-gimbal.parm
+files/ardu_ws/src/ardupilot_gazebo/config/rover-externalnav.parm
+files/ardu_ws/src/ardupilot_gazebo/hooks/ardupilot_gazebo.dsv.in
+files/ardu_ws/src/ardupilot_gazebo/hooks/ardupilot_gazebo.sh.in
+files/ardu_ws/src/ardupilot_gazebo/models/iris_nadir/model.config
+files/ardu_ws/src/ardupilot_gazebo/models/iris_nadir/model.sdf
+files/ardu_ws/src/ardupilot_gazebo/models/iris_nadir/model.sdf.bak_d435i
+files/ardu_ws/src/ardupilot_gazebo/worlds/test.sdf
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/config/iris_nadir_bridge.yaml
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/config/r1_rover_bridge.yaml
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/config/slam_toolbox_r1_rover.yaml
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/config/slam_toolbox_wildthumper.yaml
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/iris_nadir_my_world.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/iris_nadir_r1_rover_my_world.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/robots/iris_nadir.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/robots/r1_rover.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/robots/robot.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/slam_wildthumper_playpen.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_bringup/rviz/iris_nadir_r1_rover.rviz
+files/ardu_ws/src/ardupilot_gz/ardupilot_gz_gazebo/worlds/my_world.sdf
+files/ardu_ws/src/ardupilot_sitl_models/Gazebo/models/r1_rover/model.sdf
+files/home/raytheon/Documents/raytheon-avc-project/code/camera/vision_config.py
+files/home/raytheon/Documents/raytheon-avc-project/code/logger.py
+files/home/raytheon/Documents/raytheon-avc-project/code/vision/vision_config.py
+files/home/raytheon/Documents/raytheon-avc-project/config/vision.yaml
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/camera_viewer.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/combined_controller.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/cube_relay copy 2.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/cube_relay.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/GPSSweaping.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/MAVlink.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/noGPSMission.py
+files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/rover.py
+patches/ardupilot_gazebo.patch
+patches/ardupilot_gz.patch
+patches/ardupilot_sitl_models.patch
+README.md
+reports/build.log
+reports/commits.txt
+reports/git-status.txt
+reports/installed-packages.txt
+reports/manifest.txt
+reports/runtime-launch.log
+reports/verification.txt
+screenshots/cubes.jpg
+screenshots/Screenshot from 2026-11-09 13-48-47.png
+screenshots/Screenshot from 2026-11-10 23-14-01.png
+screenshots/Screenshot from 2026-11-28 21-49-26.png
+screenshots/Screenshot from 2026-11-28 22-42-51.png
+scripts/read_param.py
+scripts/verify_runtime.py

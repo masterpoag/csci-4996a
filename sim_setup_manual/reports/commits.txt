@@ -1,0 +1,21 @@
+Generated: 2026-11-29T18:20:32-06:00
+===== /home/raytheon/ardu_ws/src/ardupilot =====
+3e2234d2b3f0a78dadacebaf2db2637458e1a639
+2026-08-17T22:11:44-04:00
+AP_Motors: improve swashplate collective and cyclic pitch logging
+===== /home/raytheon/ardu_ws/src/ardupilot_gz =====
+8df4dc1726e37504e6fc8b952d02e554cfa3176f
+2026-04-08T13:10:48+01:00
+Add namespace as launch parameter
+===== /home/raytheon/ardu_ws/src/ardupilot_gazebo =====
+cc0290d964dfa373531963a8fc39093a0836af0a
+2026-04-01T13:08:33+01:00
+Add SDF_PATH to the environment hooks
+===== /home/raytheon/ardu_ws/src/ardupilot_sitl_models =====
+d5d6017367a509b77886379c91207edc66f77652
+2024-07-03T17:12:05+01:00
+Rover: remove deprecated <script> material element from model
+===== /home/raytheon/Documents/raytheon-avc-project =====
+f4bbeeb1fd00f7f11f1a91bf2975deaf1660586f
+2026-11-29T17:37:00-06:00
+Refactor rover and vision settings for improved target detection and navigation

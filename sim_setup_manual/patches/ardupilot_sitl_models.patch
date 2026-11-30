@@ -1,0 +1,110 @@
+# Reference patch for ardupilot_sitl_models (git diff HEAD + selected untracked files)
+
+diff --git a/Gazebo/models/r1_rover/model.sdf b/Gazebo/models/r1_rover/model.sdf
+index 19ee054..787939e 100644
+--- a/Gazebo/models/r1_rover/model.sdf
++++ b/Gazebo/models/r1_rover/model.sdf
+@@ -117,7 +117,103 @@
+           </pressure>
+         </air_pressure>
+       </sensor>
++      <sensor name="lidar" type="gpu_lidar">
++        <gz_frame_id>base_link</gz_frame_id>
++        <pose>0.32 0 0.05 0 0 0</pose>
++        <always_on>1</always_on>
++        <topic>r1_rover/lidar</topic>
++        <update_rate>10</update_rate>
++        <visualize>1</visualize>
++        <ray>
++          <scan>
++            <horizontal>
++              <samples>180</samples>
++              <resolution>1</resolution>
++              <min_angle>-1.5707963</min_angle>
++              <max_angle>1.5707963</max_angle>
++            </horizontal>
++            <vertical>
++              <samples>1</samples>
++              <resolution>1</resolution>
++              <min_angle>0</min_angle>
++              <max_angle>0</max_angle>
++            </vertical>
++          </scan>
++          <range>
++            <min>0.1</min>
++            <max>12</max>
++            <resolution>0.05</resolution>
++          </range>
++          <noise>
++            <type>gaussian</type>
++            <mean>0</mean>
++            <stddev>0.01</stddev>
++          </noise>
++        </ray>
++      </sensor>
++    </link>
++    <link name='camera_link'>
++      <pose>0.30 0 0.17 0 0 0</pose>
++      <inertial>
++        <pose>0 0 0 0 0 0</pose>
++        <mass>0.01</mass>
++        <inertia>
++          <ixx>1e-06</ixx>
++          <ixy>0</ixy>
++          <ixz>0</ixz>
++          <iyy>1e-06</iyy>
++          <iyz>0</iyz>
++          <izz>1e-06</izz>
++        </inertia>
++      </inertial>
++      <visual name='camera_link_visual'>
++        <pose>0 0 0 0 0 0</pose>
++        <geometry>
++          <box>
++            <size>0.04 0.04 0.03</size>
++          </box>
++        </geometry>
++        <material>
++          <diffuse>0.0 0.0 0.0</diffuse>
++          <specular>0.5 0.5 0.5</specular>
++        </material>
++      </visual>
++      <visual name='camera_mount_visual'>
++        <pose>-0.08 0 0 0 0 0</pose>
++        <geometry>
++          <box>
++            <size>0.16 0.02 0.02</size>
++          </box>
++        </geometry>
++        <material>
++          <diffuse>0.0 0.0 0.0</diffuse>
++          <specular>0.5 0.5 0.5</specular>
++        </material>
++      </visual>
++      <sensor name='camera' type='camera'>
++        <pose>0 0 0 0 0 0</pose>
++        <camera>
++          <horizontal_fov>1.2</horizontal_fov>
++          <image>
++            <width>640</width>
++            <height>480</height>
++            <format>R8G8B8</format>
++          </image>
++          <clip>
++            <near>0.05</near>
++            <far>30</far>
++          </clip>
++          <optical_frame_id>camera_link</optical_frame_id>
++        </camera>
++        <always_on>1</always_on>
++        <update_rate>15</update_rate>
++        <visualize>1</visualize>
++      </sensor>
+     </link>
++    <joint name='camera_joint' type='fixed'>
++      <child>camera_link</child>
++      <parent>base_link</parent>
++    </joint>
+       <link name='lf_wheel_link'>
+       <pose>0.15 0.16317 0.0215 0 -0 0</pose>
+       <inertial>

@@ -1,0 +1,57 @@
+Generated: 2026-11-29T18:20:32-06:00
+===== /home/raytheon/ardu_ws/src/ardupilot =====
+?? install/.colcon_install_layout
+?? install/COLCON_IGNORE
+?? install/_local_setup_util_ps1.py
+?? install/_local_setup_util_sh.py
+?? install/ardupilot_msgs/share/ardupilot_msgs/package.bash
+?? install/ardupilot_msgs/share/ardupilot_msgs/package.dsv
+?? install/ardupilot_msgs/share/ardupilot_msgs/package.ps1
+?? install/ardupilot_msgs/share/ardupilot_msgs/package.sh
+?? install/ardupilot_msgs/share/ardupilot_msgs/package.zsh
+?? install/ardupilot_msgs/share/colcon-core/packages/ardupilot_msgs
+?? install/local_setup.bash
+?? install/local_setup.ps1
+?? install/local_setup.sh
+?? install/local_setup.zsh
+?? install/setup.bash
+?? install/setup.ps1
+?? install/setup.sh
+?? install/setup.zsh
+?? log/COLCON_IGNORE
+?? log/build_2026-10-07_21-26-19/ardupilot_msgs/command.log
+?? log/build_2026-10-07_21-26-19/ardupilot_msgs/stderr.log
+?? log/build_2026-10-07_21-26-19/ardupilot_msgs/stdout.log
+?? log/build_2026-10-07_21-26-19/ardupilot_msgs/stdout_stderr.log
+?? log/build_2026-10-07_21-26-19/ardupilot_msgs/streams.log
+?? log/build_2026-10-07_21-26-19/events.log
+?? log/build_2026-10-07_21-26-19/logger_all.log
+?? log/latest
+?? log/latest_build
+===== /home/raytheon/ardu_ws/src/ardupilot_gz =====
+ M ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py
+ M ardupilot_gz_bringup/launch/robots/robot.launch.py
+ M ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+?? ardupilot_gz_bringup/config/iris_nadir_bridge.yaml
+?? ardupilot_gz_bringup/config/r1_rover_bridge.yaml
+?? ardupilot_gz_bringup/config/slam_toolbox_r1_rover.yaml
+?? ardupilot_gz_bringup/config/slam_toolbox_wildthumper.yaml
+?? ardupilot_gz_bringup/launch/iris_nadir_my_world.launch.py
+?? ardupilot_gz_bringup/launch/iris_nadir_r1_rover_my_world.launch.py
+?? ardupilot_gz_bringup/launch/robots/iris_nadir.launch.py
+?? ardupilot_gz_bringup/launch/robots/r1_rover.launch.py
+?? ardupilot_gz_bringup/launch/slam_wildthumper_playpen.launch.py
+?? ardupilot_gz_bringup/rviz/iris_nadir_r1_rover.rviz
+?? ardupilot_gz_gazebo/worlds/my_world.sdf
+===== /home/raytheon/ardu_ws/src/ardupilot_gazebo =====
+ M config/gazebo-iris-gimbal.parm
+ M hooks/ardupilot_gazebo.dsv.in
+ M hooks/ardupilot_gazebo.sh.in
+?? config/rover-externalnav.parm
+?? models/iris_nadir/model.config
+?? models/iris_nadir/model.sdf
+?? models/iris_nadir/model.sdf.bak_d435i
+?? worlds/test.sdf
+===== /home/raytheon/ardu_ws/src/ardupilot_sitl_models =====
+ M Gazebo/models/r1_rover/model.sdf
+===== /home/raytheon/Documents/raytheon-avc-project =====

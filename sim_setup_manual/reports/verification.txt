@@ -1,0 +1,32 @@
+=== runtime verification 2026-11-29T18:27:19-06:00 ===
+--- processes ---
+  23248 /usr/bin/python3 /opt/ros/humble/bin/ros2 launch ardupilot_gz_bringup iris_nadir_r1_rover_my_world.launch.py use_gz_sim_gui:=false
+  23249 /bin/sh -c ruby /usr/bin/gz sim -v4 -s -r /home/raytheon/ardu_ws/install/ardupilot_gz_gazebo/share/ardupilot_gz_gazebo/worlds/my_world.sdf --force-version 8
+  23252 gz sim -v4 -s -r /home/raytheon/ardu_ws/install/ardupilot_gz_gazebo/share/ardupilot_gz_gazebo/worlds/my_world.sdf
+  23254 /home/raytheon/ardu_ws/install/ros_gz_bridge/lib/ros_gz_bridge/parameter_bridge --ros-args -r __ns:=/ --params-file /tmp/launch_params_mal3sdau
+  23256 /home/raytheon/ardu_ws/install/micro_ros_agent/lib/micro_ros_agent/micro_ros_agent udp4 --middleware dds --verbose 4 --port 2019 --ros-args -r __node:=micro_ros_agent -r __
+  23258 arducopter --model json --speedup 1 --slave 0 --sim-address=127.0.0.1 --instance 0 --defaults /home/raytheon/ardu_ws/install/ardupilot_sitl/share/ardupilot_sitl/config/defa
+  23260 /usr/bin/python3 /home/raytheon/.local/bin/mavproxy.py --out 127.0.0.1:14550 --out 127.0.0.1:14551 --master tcp:127.0.0.1:5760 --sitl 127.0.0.1:5501 --non-interactive
+  23266 /home/raytheon/ardu_ws/install/ros_gz_bridge/lib/ros_gz_bridge/parameter_bridge --ros-args -r __ns:=/r1_rover --params-file /tmp/launch_params__mo4hinx
+  23268 /home/raytheon/ardu_ws/install/micro_ros_agent/lib/micro_ros_agent/micro_ros_agent udp4 --middleware dds --verbose 4 --port 2029 --ros-args -r __node:=micro_ros_agent -r __
+  23270 ardurover --model json --speedup 1 --slave 0 --sim-address=127.0.0.1 --instance 1 --defaults /home/raytheon/ardu_ws/install/ardupilot_sitl/share/ardupilot_sitl/config/defau
+  23272 /usr/bin/python3 /home/raytheon/.local/bin/mavproxy.py --out 127.0.0.1:14560 --out 127.0.0.1:14551 --master tcp:127.0.0.1:5770 --sitl 127.0.0.1:5511 --non-interactive
+  23276 /opt/ros/humble/lib/slam_toolbox/async_slam_toolbox_node --ros-args -r __node:=slam_toolbox --params-file /home/raytheon/ardu_ws/install/ardupilot_gz_bringup/share/ardupilo
+--- topic rates ---
+[/camera/image]
+average rate: 19.901
+[/r1_rover/camera/image]
+average rate: 9.932
+[/r1_rover/scan]
+average rate: 6.645
+--- python check ---
+r1 camera image: r1_rover/camera_link 640x480 mean=134.7 std=69.1 range=61-223
+TF r1_rover/base_link -> r1_rover/camera_link: OK (0.300, 0.000, 0.170)
+r1 scan: r1_rover/base_link samples=180 valid=2 min=2.9944992065429688
+SLAM map: map 59x14 resolution=0.05000000074505806
+TF map -> r1_rover/base_link: OK (3.000, 0.000, -0.053)
+TF map -> base_link (drone): OK (0.000, 0.000, 0.195)
+--- params ---
+VISO_TYPE=3.0
+VISO_TYPE=3.0
+--- launch errors (filtered) ---

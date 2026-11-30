@@ -1,0 +1,11 @@
+Starting >>> ardupilot_gazebo
+Starting >>> ardupilot_gz_gazebo
+Finished <<< ardupilot_gz_gazebo [0.12s]
+Finished <<< ardupilot_gazebo [0.15s]
+Starting >>> ardupilot_sitl_models
+Finished <<< ardupilot_sitl_models [0.08s]
+Starting >>> ardupilot_gz_bringup
+Finished <<< ardupilot_gz_bringup [0.09s]
+
+Summary: 4 packages finished [0.76s]
+BUILD_EXIT=0

@@ -1,0 +1,2097 @@
+# Reference patch for ardupilot_gz (git diff HEAD + selected untracked files)
+
+diff --git a/ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py b/ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py
+index 979a2c8..3df6f91 100644
+--- a/ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py
++++ b/ardupilot_gz_bringup/launch/robots/iris_lidar.launch.py
+@@ -65,18 +65,12 @@ def generate_robot_launch_actions(context: LaunchContext, *args, **kwargs):
+     with open(sdf_file, "r") as infp:
+         robot_desc = infp.read()
+ 
+-    # Substitute `models://` with `package://ardupilot_gazebo/models/`
+-    # for sdformat_urdf plugin used by robot_state_publisher
+-    robot_desc = robot_desc.replace(
+-        "model://iris_with_standoffs",
+-        "package://ardupilot_gazebo/models/iris_with_standoffs",
+-    )
+-
+-    # Substitute `models://` with `package://ardupilot_gz_description/models/`
+-    # for sdformat_urdf plugin used by robot_state_publisher
+-    robot_desc = robot_desc.replace(
+-        "model://lidar_3d", "package://ardupilot_gz_description/models/lidar_3d"
+-    )
++    # Keep the `model://` include URIs. The robot_state_publisher parses this
++    # description with the sdformat_urdf plugin, which resolves `model://` URIs
++    # using the search paths in `SDF_PATH`. `robot.launch.py` extends `SDF_PATH`
++    # with `GZ_SIM_RESOURCE_PATH`, so both `iris_with_standoffs` (ardupilot_gazebo)
++    # and `lidar_3d`/`lidar_2d` (ardupilot_gz_description) are found. Rewriting
++    # these to `package://` URIs makes sdformat fail to resolve them.
+ 
+     # The robot description and ros_gz bridge config are chosen based
+     # on the `lidar_dim` argument. The default is 3d.
+@@ -86,7 +80,7 @@ def generate_robot_launch_actions(context: LaunchContext, *args, **kwargs):
+         log = LogInfo(msg="Using iris_with_3d_lidar_model")
+     elif lidar_dim == "2":
+         log = LogInfo(msg="Using iris_with_2d_lidar_model")
+-        robot_desc = robot_desc.replace("models/lidar_3d", "models/lidar_2d")
++        robot_desc = robot_desc.replace("model://lidar_3d", "model://lidar_2d")
+         config_name = "iris_2Dlidar_bridge.yaml"
+     else:
+         log = LogInfo(msg="ERROR: unknown lidar dimensions! Defaulting to 3d lidar")
+diff --git a/ardupilot_gz_bringup/launch/robots/robot.launch.py b/ardupilot_gz_bringup/launch/robots/robot.launch.py
+index 8644489..2ad7015 100644
+--- a/ardupilot_gz_bringup/launch/robots/robot.launch.py
++++ b/ardupilot_gz_bringup/launch/robots/robot.launch.py
+@@ -130,11 +130,11 @@ def launch_state_pub_with_bridge(
+         output="both",
+         parameters=[
+             {"robot_description": robot_desc},
+-            {"frame_prefix": ""},
++            {"frame_prefix": LaunchConfiguration("frame_prefix")},
+         ],
+         remappings=[
+-            ("/tf", "tf"),
+-            ("/tf_static", "tf_static"),
++            ("/tf", LaunchConfiguration("tf_topic")),
++            ("/tf_static", LaunchConfiguration("tf_static_topic")),
+         ],
+     )
+ 
+@@ -160,7 +160,7 @@ def launch_state_pub_with_bridge(
+         namespace=namespace,
+         arguments=[
+             "gz/tf",
+-            "tf",
++            LaunchConfiguration("tf_topic"),
+         ],
+         output="screen",
+         respawn=False,
+@@ -334,6 +334,26 @@ def generate_launch_arguments() -> List[LaunchDescriptionEntity]:
+         DeclareLaunchArgument(
+             "use_gz_tf", default_value="true", description="Use Gazebo TF."
+         ),
++        DeclareLaunchArgument(
++            "tf_topic",
++            default_value="tf",
++            description="Topic for /tf. Use an absolute name (e.g. /tf) to "
++            "publish into the global TF tree from a namespaced robot.",
++        ),
++        DeclareLaunchArgument(
++            "tf_static_topic",
++            default_value="tf_static",
++            description="Topic for /tf_static. Use an absolute name (e.g. "
++            "/tf_static) to publish into the global TF tree from a namespaced "
++            "robot.",
++        ),
++        DeclareLaunchArgument(
++            "frame_prefix",
++            default_value="",
++            description="Frame prefix added to all robot frames by "
++            "robot_state_publisher. Use a per-robot prefix (e.g. 'r1_rover/') "
++            "to keep multiple robots in a shared TF tree from colliding.",
++        ),
+         DeclareLaunchArgument(
+             "sdf_file",
+             default_value=os.path.join(
+diff --git a/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py b/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+index 2c38b6b..e391b2e 100644
+--- a/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
++++ b/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+@@ -93,6 +93,7 @@ def generate_launch_description():
+         package="rviz2",
+         namespace=LaunchConfiguration("namespace"),
+         executable="rviz2",
++        parameters=[{"use_sim_time": True}],
+         arguments=["-d", f'{Path(pkg_project_bringup) / "rviz" / "wildthumper.rviz"}'],
+         condition=IfCondition(LaunchConfiguration("rviz")),
+         remappings=[
+
+# New file: ardupilot_gz_bringup/config/iris_nadir_bridge.yaml
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/config/iris_nadir_bridge.yaml
+@@ -0,0 +1,85 @@
++---
++- ros_topic_name: "clock"
++  gz_topic_name: "/clock"
++  ros_type_name: "rosgraph_msgs/msg/Clock"
++  gz_type_name: "gz.msgs.Clock"
++  direction: GZ_TO_ROS
++- ros_topic_name: "joint_states"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/joint_state"
++  ros_type_name: "sensor_msgs/msg/JointState"
++  gz_type_name: "gz.msgs.Model"
++  direction: GZ_TO_ROS
++- ros_topic_name: "odometry"
++  gz_topic_name: "/model/{{ robot_name }}/odometry"
++  ros_type_name: "nav_msgs/msg/Odometry"
++  gz_type_name: "gz.msgs.Odometry"
++  direction: GZ_TO_ROS
++- ros_topic_name: "gz/tf"
++  gz_topic_name: "/model/{{ robot_name }}/pose"
++  ros_type_name: "tf2_msgs/msg/TFMessage"
++  gz_type_name: "gz.msgs.Pose_V"
++  direction: GZ_TO_ROS
++- ros_topic_name: "gz/tf_static"
++  gz_topic_name: "/model/{{ robot_name }}/pose_static"
++  ros_type_name: "tf2_msgs/msg/TFMessage"
++  gz_type_name: "gz.msgs.Pose_V"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "camera/image"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/camera_link/sensor/camera/image"
++  ros_type_name: "sensor_msgs/msg/Image"
++  gz_type_name: "gz.msgs.Image"
++  direction: GZ_TO_ROS
++- ros_topic_name: "camera/camera_info"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/camera_link/sensor/camera/camera_info"
++  ros_type_name: "sensor_msgs/msg/CameraInfo"
++  gz_type_name: "gz.msgs.CameraInfo"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "air_pressure"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/air_pressure_sensor/air_pressure"
++  ros_type_name: "sensor_msgs/msg/FluidPressure"
++  gz_type_name: "gz.msgs.FluidPressure"
++  direction: GZ_TO_ROS
++
++# - ros_topic_name: "air_speed"
++#   gz_topic_name: "/world/$={{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/air_speed_sensor/air_speed"
++#   ros_type_name: "geometry_msgs/msg/Vector3Stamped"
++#   gz_type_name: "gz.msgs.AirSpeedSensor"
++#   direction: GZ_TO_ROS
++
++# - ros_topic_name: "altimeter"
++#   gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/altimeter_sensor/altimeter"
++#   ros_type_name: "geometry_msgs/msg/Vector3Stamped"
++#   gz_type_name: "gz.msgs.Altimeter"
++#   direction: GZ_TO_ROS
++
++- ros_topic_name: "imu"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/imu_link/sensor/imu_sensor/imu"
++  ros_type_name: "sensor_msgs/msg/Imu"
++  gz_type_name: "gz.msgs.IMU"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "magnetometer"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/magnetometer_sensor/magnetometer"
++  ros_type_name: "sensor_msgs/msg/MagneticField"
++  gz_type_name: "gz.msgs.Magnetometer"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "navsat"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/navsat_sensor/navsat"
++  ros_type_name: "sensor_msgs/msg/NavSatFix"
++  gz_type_name: "gz.msgs.NavSat"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "gpsfix"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/navsat_sensor/navsat" 
++  ros_type_name: "gps_msgs/msg/GPSFix"
++  gz_type_name: "gz.msgs.NavSat"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "battery"
++  gz_topic_name: "/model/{{ robot_name }}/battery/linear_battery/state"
++  ros_type_name: "sensor_msgs/msg/BatteryState"
++  gz_type_name: "gz.msgs.BatteryState"
++  direction: GZ_TO_ROS
+
+# New file: ardupilot_gz_bringup/config/r1_rover_bridge.yaml
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/config/r1_rover_bridge.yaml
+@@ -0,0 +1,55 @@
++---
++- ros_topic_name: "clock"
++  gz_topic_name: "/clock"
++  ros_type_name: "rosgraph_msgs/msg/Clock"
++  gz_type_name: "gz.msgs.Clock"
++  direction: GZ_TO_ROS
++- ros_topic_name: "joint_states"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/joint_state"
++  ros_type_name: "sensor_msgs/msg/JointState"
++  gz_type_name: "gz.msgs.Model"
++  direction: GZ_TO_ROS
++- ros_topic_name: "odometry"
++  gz_topic_name: "/model/{{ robot_name }}/odometry"
++  ros_type_name: "nav_msgs/msg/Odometry"
++  gz_type_name: "gz.msgs.Odometry"
++  direction: GZ_TO_ROS
++- ros_topic_name: "gz/tf"
++  gz_topic_name: "/model/{{ robot_name }}/pose"
++  ros_type_name: "tf2_msgs/msg/TFMessage"
++  gz_type_name: "gz.msgs.Pose_V"
++  direction: GZ_TO_ROS
++- ros_topic_name: "gz/tf_static"
++  gz_topic_name: "/model/{{ robot_name }}/pose_static"
++  ros_type_name: "tf2_msgs/msg/TFMessage"
++  gz_type_name: "gz.msgs.Pose_V"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "imu"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/imu_sensor/imu"
++  ros_type_name: "sensor_msgs/msg/Imu"
++  gz_type_name: "gz.msgs.IMU"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "air_pressure"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/base_link/sensor/air_pressure_sensor/air_pressure"
++  ros_type_name: "sensor_msgs/msg/FluidPressure"
++  gz_type_name: "gz.msgs.FluidPressure"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "scan"
++  gz_topic_name: "/r1_rover/lidar"
++  ros_type_name: "sensor_msgs/msg/LaserScan"
++  gz_type_name: "gz.msgs.LaserScan"
++  direction: GZ_TO_ROS
++
++- ros_topic_name: "camera/image"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/camera_link/sensor/camera/image"
++  ros_type_name: "sensor_msgs/msg/Image"
++  gz_type_name: "gz.msgs.Image"
++  direction: GZ_TO_ROS
++- ros_topic_name: "camera/camera_info"
++  gz_topic_name: "/world/{{ world_name }}/model/{{ robot_name }}/link/camera_link/sensor/camera/camera_info"
++  ros_type_name: "sensor_msgs/msg/CameraInfo"
++  gz_type_name: "gz.msgs.CameraInfo"
++  direction: GZ_TO_ROS
+
+# New file: ardupilot_gz_bringup/config/slam_toolbox_r1_rover.yaml
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/config/slam_toolbox_r1_rover.yaml
+@@ -0,0 +1,79 @@
++slam_toolbox:
++  ros__parameters:
++
++    # Plugin params
++    solver_plugin: solver_plugins::CeresSolver
++    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
++    ceres_preconditioner: SCHUR_JACOBI
++    ceres_trust_strategy: LEVENBERG_MARQUARDT
++    ceres_dogleg_type: TRADITIONAL_DOGLEG
++    ceres_loss_function: None
++
++    # ROS Parameters
++    odom_frame: r1_rover/odom
++    map_frame: map
++    base_frame: r1_rover/base_link
++    scan_topic: /r1_rover/scan
++    use_map_saver: true
++    mode: mapping #localization
++    use_sim_time: true
++
++    # if you'd like to immediately start continuing a map at a given pose
++    # or at the dock, but they are mutually exclusive, if pose is given
++    # will use pose
++    #map_file_name: test_steve
++    # map_start_pose: [0.0, 0.0, 0.0]
++    #map_start_at_dock: true
++
++    debug_logging: false
++    throttle_scans: 2
++    transform_publish_period: 0.02 #if 0 never publishes odometry
++    map_update_interval: 5.0
++    resolution: 0.05
++    min_laser_range: 0.1 #for rastering images
++    max_laser_range: 12.0 #for rastering images
++    minimum_time_interval: 0.5
++    transform_timeout: 0.2
++    tf_buffer_duration: 120.
++    stack_size_to_use: 40000000 #// program needs a larger stack size to serialize large maps
++    enable_interactive_mode: true
++
++    # General Parameters
++    use_scan_matching: true
++    use_scan_barycenter: true
++    minimum_travel_distance: 0.5
++    minimum_travel_heading: 0.5
++    scan_queue_size: 100
++    scan_buffer_size: 10
++    scan_buffer_maximum_scan_distance: 10.0
++    link_match_minimum_response_fine: 0.1  
++    link_scan_maximum_distance: 1.5
++    loop_search_maximum_distance: 3.0
++    do_loop_closing: true 
++    loop_match_minimum_chain_size: 10           
++    loop_match_maximum_variance_coarse: 3.0  
++    loop_match_minimum_response_coarse: 0.35    
++    loop_match_minimum_response_fine: 0.45
++
++    # Correlation Parameters - Correlation Parameters
++    correlation_search_space_dimension: 0.5
++    correlation_search_space_resolution: 0.01
++    correlation_search_space_smear_deviation: 0.1 
++
++    # Correlation Parameters - Loop Closure Parameters
++    loop_search_space_dimension: 8.0
++    loop_search_space_resolution: 0.05
++    loop_search_space_smear_deviation: 0.03
++
++    # Scan Matcher Parameters
++    distance_variance_penalty: 0.5      
++    angle_variance_penalty: 1.0    
++
++    fine_search_angle_offset: 0.00349     
++    coarse_search_angle_offset: 0.349   
++    coarse_angle_resolution: 0.0349        
++    minimum_angle_penalty: 0.9
++    minimum_distance_penalty: 0.5
++    use_response_expansion: true
++    min_pass_through: 2
++    occupancy_threshold: 0.1
+
+# New file: ardupilot_gz_bringup/config/slam_toolbox_wildthumper.yaml
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/config/slam_toolbox_wildthumper.yaml
+@@ -0,0 +1,78 @@
++slam_toolbox:
++  ros__parameters:
++
++    # Plugin params
++    solver_plugin: solver_plugins::CeresSolver
++    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
++    ceres_preconditioner: SCHUR_JACOBI
++    ceres_trust_strategy: LEVENBERG_MARQUARDT
++    ceres_dogleg_type: TRADITIONAL_DOGLEG
++    ceres_loss_function: None
++
++    # ROS Parameters
++    odom_frame: odom
++    map_frame: map
++    base_frame: base_link
++    scan_topic: /scan
++    use_map_saver: true
++    mode: mapping #localization
++    use_sim_time: true
++
++    # if you'd like to immediately start continuing a map at a given pose
++    # or at the dock, but they are mutually exclusive, if pose is given
++    # will use pose
++    #map_file_name: test_steve
++    # map_start_pose: [0.0, 0.0, 0.0]
++    #map_start_at_dock: true
++
++    debug_logging: false
++    throttle_scans: 1
++    transform_publish_period: 0.02 #if 0 never publishes odometry
++    map_update_interval: 5.0
++    resolution: 0.05
++    min_laser_range: 0.1 #for rastering images
++    max_laser_range: 12.0 #for rastering images
++    minimum_time_interval: 0.5
++    transform_timeout: 0.2
++    tf_buffer_duration: 30.
++    stack_size_to_use: 40000000 #// program needs a larger stack size to serialize large maps
++    enable_interactive_mode: true
++
++    # General Parameters
++    use_scan_matching: true
++    use_scan_barycenter: true
++    minimum_travel_distance: 0.5
++    minimum_travel_heading: 0.5
++    scan_buffer_size: 10
++    scan_buffer_maximum_scan_distance: 10.0
++    link_match_minimum_response_fine: 0.1  
++    link_scan_maximum_distance: 1.5
++    loop_search_maximum_distance: 3.0
++    do_loop_closing: true 
++    loop_match_minimum_chain_size: 10           
++    loop_match_maximum_variance_coarse: 3.0  
++    loop_match_minimum_response_coarse: 0.35    
++    loop_match_minimum_response_fine: 0.45
++
++    # Correlation Parameters - Correlation Parameters
++    correlation_search_space_dimension: 0.5
++    correlation_search_space_resolution: 0.01
++    correlation_search_space_smear_deviation: 0.1 
++
++    # Correlation Parameters - Loop Closure Parameters
++    loop_search_space_dimension: 8.0
++    loop_search_space_resolution: 0.05
++    loop_search_space_smear_deviation: 0.03
++
++    # Scan Matcher Parameters
++    distance_variance_penalty: 0.5      
++    angle_variance_penalty: 1.0    
++
++    fine_search_angle_offset: 0.00349     
++    coarse_search_angle_offset: 0.349   
++    coarse_angle_resolution: 0.0349        
++    minimum_angle_penalty: 0.9
++    minimum_distance_penalty: 0.5
++    use_response_expansion: true
++    min_pass_through: 2
++    occupancy_threshold: 0.1
+
+# New file: ardupilot_gz_bringup/launch/iris_nadir_my_world.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/iris_nadir_my_world.launch.py
+@@ -0,0 +1,142 @@
++# Copyright 2023 ArduPilot.org.
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++# Adapted from https://github.com/gazebosim/ros_gz_project_template
++#
++# Copyright 2019 Open Source Robotics Foundation, Inc.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++"""Launch an iris with a nadir camera in a custom Gazebo world and Rviz."""
++from pathlib import Path
++
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.conditions import IfCondition
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++from launch_ros.actions import Node
++
++
++def generate_launch_description():
++    """Generate a launch description for a iris quadcopter."""
++    pkg_project_bringup = get_package_share_directory("ardupilot_gz_bringup")
++    pkg_project_gazebo = get_package_share_directory("ardupilot_gz_gazebo")
++    pkg_ros_gz_sim = get_package_share_directory("ros_gz_sim")
++
++    # Iris.
++    robot = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "iris_nadir.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "world_name": LaunchConfiguration("world_name"),
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("spawn_robot")),
++    )
++
++    # Gazebo.
++    gz_sim_server = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={
++            "gz_args": "-v4 -s -r "
++            f'{Path(pkg_project_gazebo) / "worlds" / "my_world.sdf"}'
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_server")),
++    )
++
++    gz_sim_gui = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={"gz_args": "-v4 -g"}.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_gui")),
++    )
++
++    # RViz.
++    rviz = Node(
++        package="rviz2",
++        executable="rviz2",
++        namespace=LaunchConfiguration("namespace"),
++        arguments=["-d", f'{Path(pkg_project_bringup) / "rviz" / "iris.rviz"}'],
++        condition=IfCondition(LaunchConfiguration("rviz")),
++        remappings=[
++            ("/tf", "tf"),
++            ("/tf_static", "tf_static"),
++        ],
++    )
++
++    return LaunchDescription(
++        [
++            DeclareLaunchArgument(
++                "namespace",
++                default_value="",
++                description="Robot namespace.",
++            ),
++            DeclareLaunchArgument(
++                "world_name",
++                default_value="my_world",
++                description="Name of the Gazebo world (must match the SDF).",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_server",
++                default_value="true",
++                description="Run the Gazebo server.",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_gui",
++                default_value="true",
++                description="Run the Gazebo GUI.",
++            ),
++            DeclareLaunchArgument(
++                "spawn_robot",
++                default_value="true",
++                description="Spawn the robot and start SITL+ROS.",
++            ),
++            DeclareLaunchArgument(
++                "rviz", default_value="true", description="Open RViz."
++            ),
++            gz_sim_server,
++            gz_sim_gui,
++            robot,
++            rviz,
++        ]
++    )
+
+# New file: ardupilot_gz_bringup/launch/iris_nadir_r1_rover_my_world.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/iris_nadir_r1_rover_my_world.launch.py
+@@ -0,0 +1,250 @@
++# Copyright 2023 ArduPilot.org.
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++"""Launch an iris with a nadir camera and an Aion R1 rover in a custom world.
++
++Both vehicles are spawned into the same Gazebo world (`my_world`) with separate
++SITL instances (ports offset by 10*instance) and share a single global TF tree,
++so one RViz instance can display both.
++"""
++import os
++from pathlib import Path
++
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.conditions import IfCondition
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++from launch_ros.actions import Node
++
++
++def generate_launch_description():
++    """Generate a launch description for the iris (nadir) + R1 rover."""
++    pkg_project_bringup = get_package_share_directory("ardupilot_gz_bringup")
++    pkg_project_gazebo = get_package_share_directory("ardupilot_gz_gazebo")
++    pkg_ros_gz_sim = get_package_share_directory("ros_gz_sim")
++    pkg_ardupilot_sitl = get_package_share_directory("ardupilot_sitl")
++    pkg_ardupilot_gazebo = get_package_share_directory("ardupilot_gazebo")
++
++    default_params = os.path.join(pkg_ardupilot_sitl, "config", "default_params")
++
++    # Each vehicle must be given its own `defaults` explicitly: when two robot
++    # launch files are included together they share a scope, so the last
++    # declared `defaults` would otherwise leak into the other vehicle.
++    iris_defaults = ",".join(
++        [
++            os.path.join(default_params, "copter.parm"),
++            os.path.join(pkg_ardupilot_gazebo, "config", "gazebo-iris-gimbal.parm"),
++            os.path.join(default_params, "dds_udp.parm"),
++            os.path.join(default_params, "dds_use_ns.parm"),
++        ]
++    )
++    rover_defaults = ",".join(
++        [
++            os.path.join(default_params, "rover.parm"),
++            os.path.join(default_params, "rover-skid.parm"),
++            os.path.join(pkg_ardupilot_gazebo, "config", "rover-externalnav.parm"),
++            os.path.join(default_params, "dds_udp.parm"),
++            os.path.join(default_params, "dds_use_ns.parm"),
++        ]
++    )
++
++    # Iris with nadir camera (global namespace, instance 0).
++    iris = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "iris_nadir.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "world_name": LaunchConfiguration("world_name"),
++            "robot_name": "iris",
++            "instance": "0",
++            "sysid": "1",
++            "x": "0.0",
++            "y": "0.0",
++            "z": "0.2",
++            "Y": "0.0",
++            "defaults": iris_defaults,
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("spawn_iris")),
++    )
++
++    # Aion R1 rover (namespaced, instance 1, TF published globally).
++    rover = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "r1_rover.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "namespace": "r1_rover",
++            "world_name": LaunchConfiguration("world_name"),
++            "robot_name": "r1_rover",
++            "instance": "1",
++            "sysid": "2",
++            "x": "3.0",
++            "y": "0.0",
++            "z": "0.15",
++            "Y": "1.5708",
++            "tf_topic": "/tf",
++            "tf_static_topic": "/tf_static",
++            "frame_prefix": "r1_rover/",
++            "use_dds_agent": "True",
++            "defaults": rover_defaults,
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("spawn_rover")),
++    )
++
++    # Gazebo.
++    gz_sim_server = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={
++            "gz_args": "-v4 -s -r "
++            f'{Path(pkg_project_gazebo) / "worlds" / "my_world.sdf"}'
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_server")),
++    )
++
++    gz_sim_gui = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={"gz_args": "-v4 -g"}.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_gui")),
++    )
++
++    # SLAM Toolbox on the rover lidar (prefixed frames keep it off the iris TF).
++    slam = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        get_package_share_directory("slam_toolbox"),
++                        "launch",
++                        "online_async_launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "slam_params_file": PathJoinSubstitution(
++                [
++                    pkg_project_bringup,
++                    "config",
++                    "slam_toolbox_r1_rover.yaml",
++                ]
++            ),
++            "use_sim_time": "true",
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("slam")),
++    )
++
++    # Bridge the iris odom tree into the SLAM map tree so one RViz fixed
++    # frame can display both vehicles.
++    map_to_odom = Node(
++        package="tf2_ros",
++        executable="static_transform_publisher",
++        arguments=["0", "0", "0", "0", "0", "0", "map", "odom"],
++        condition=IfCondition(LaunchConfiguration("slam")),
++    )
++
++    # RViz (single instance showing both vehicles).
++    rviz = Node(
++        package="rviz2",
++        executable="rviz2",
++        namespace=LaunchConfiguration("namespace"),
++        parameters=[{"use_sim_time": True}],
++        arguments=[
++            "-d",
++            f'{Path(pkg_project_bringup) / "rviz" / "iris_nadir_r1_rover.rviz"}',
++        ],
++        condition=IfCondition(LaunchConfiguration("rviz")),
++        remappings=[
++            ("/tf", "tf"),
++            ("/tf_static", "tf_static"),
++        ],
++    )
++
++    return LaunchDescription(
++        [
++            DeclareLaunchArgument(
++                "namespace",
++                default_value="",
++                description="Robot namespace.",
++            ),
++            DeclareLaunchArgument(
++                "world_name",
++                default_value="my_world",
++                description="Name of the Gazebo world (must match the SDF).",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_server",
++                default_value="true",
++                description="Run the Gazebo server.",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_gui",
++                default_value="true",
++                description="Run the Gazebo GUI.",
++            ),
++            DeclareLaunchArgument(
++                "spawn_iris",
++                default_value="true",
++                description="Spawn the iris drone and start its SITL+ROS.",
++            ),
++            DeclareLaunchArgument(
++                "spawn_rover",
++                default_value="true",
++                description="Spawn the R1 rover and start its SITL+ROS.",
++            ),
++            DeclareLaunchArgument(
++                "rviz", default_value="true", description="Open RViz."
++            ),
++            DeclareLaunchArgument(
++                "slam",
++                default_value="true",
++                description="Run SLAM Toolbox on the rover lidar.",
++            ),
++            gz_sim_server,
++            gz_sim_gui,
++            iris,
++            rover,
++            slam,
++            map_to_odom,
++            rviz,
++        ]
++    )
+
+# New file: ardupilot_gz_bringup/launch/slam_wildthumper_playpen.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/slam_wildthumper_playpen.launch.py
+@@ -0,0 +1,79 @@
++"""Launch a wildthumper rover in the playpen world with SLAM Toolbox."""
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.conditions import IfCondition
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++from launch_ros.actions import Node
++
++
++def generate_launch_description():
++    """Generate a launch description for SLAM with the wildthumper rover."""
++    pkg_bringup = get_package_share_directory("ardupilot_gz_bringup")
++    pkg_slam_toolbox = get_package_share_directory("slam_toolbox")
++
++    sim = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [pkg_bringup, "launch", "wildthumper_playpen.launch.py"]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "rviz": "false",
++            "use_gz_sim_gui": LaunchConfiguration("use_gz_sim_gui"),
++        }.items(),
++    )
++
++    slam = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [pkg_slam_toolbox, "launch", "online_async_launch.py"]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "slam_params_file": PathJoinSubstitution(
++                [pkg_bringup, "config", "slam_toolbox_wildthumper.yaml"]
++            ),
++            "use_sim_time": "true",
++        }.items(),
++    )
++
++    rviz = Node(
++        package="rviz2",
++        executable="rviz2",
++        parameters=[{"use_sim_time": True}],
++        arguments=[
++            "-d",
++            PathJoinSubstitution(
++                [pkg_slam_toolbox, "config", "slam_toolbox_default.rviz"]
++            ),
++        ],
++        condition=IfCondition(LaunchConfiguration("rviz")),
++    )
++
++    return LaunchDescription(
++        [
++            DeclareLaunchArgument(
++                "use_gz_sim_gui",
++                default_value="true",
++                description="Run the Gazebo GUI.",
++            ),
++            DeclareLaunchArgument(
++                "rviz",
++                default_value="true",
++                description="Open RViz with the SLAM Toolbox config.",
++            ),
++            sim,
++            slam,
++            rviz,
++        ]
++    )
+
+# New file: ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/wildthumper_playpen.launch.py
+@@ -0,0 +1,135 @@
++# Copyright 2023 ArduPilot.org.
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++# Adapted from https://github.com/gazebosim/ros_gz_project_template
++#
++# Copyright 2019 Open Source Robotics Foundation, Inc.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++"""Launch a wildthumper rover in the playpen world."""
++from pathlib import Path
++
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.conditions import IfCondition
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++from launch_ros.actions import Node
++
++
++def generate_launch_description():
++    """Generate a launch description for a wildthumper rover."""
++    pkg_project_bringup = get_package_share_directory("ardupilot_gz_bringup")
++    pkg_project_gazebo = get_package_share_directory("ardupilot_gz_gazebo")
++    pkg_ros_gz_sim = get_package_share_directory("ros_gz_sim")
++
++    # Wild Thumper rover.
++    robot = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "wildthumper.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        condition=IfCondition(LaunchConfiguration("spawn_robot")),
++    )
++
++    # Gazebo.
++    gz_sim_server = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={
++            "gz_args": "-v4 -s -r "
++            f'{Path(pkg_project_gazebo) / "worlds" / "playpen.sdf"}'
++        }.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_server")),
++    )
++
++    gz_sim_gui = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            f'{Path(pkg_ros_gz_sim) / "launch" / "gz_sim.launch.py"}'
++        ),
++        launch_arguments={"gz_args": "-v4 -g"}.items(),
++        condition=IfCondition(LaunchConfiguration("use_gz_sim_gui")),
++    )
++
++    # RViz.
++    rviz = Node(
++        package="rviz2",
++        namespace=LaunchConfiguration("namespace"),
++        executable="rviz2",
++        parameters=[{"use_sim_time": True}],
++        arguments=["-d", f'{Path(pkg_project_bringup) / "rviz" / "wildthumper.rviz"}'],
++        condition=IfCondition(LaunchConfiguration("rviz")),
++        remappings=[
++            ("/tf", "tf"),
++            ("/tf_static", "tf_static"),
++        ],
++    )
++
++    return LaunchDescription(
++        [
++            DeclareLaunchArgument(
++                "namespace",
++                default_value="",
++                description="Robot namespace.",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_server",
++                default_value="true",
++                description="Run the Gazebo server.",
++            ),
++            DeclareLaunchArgument(
++                "use_gz_sim_gui",
++                default_value="true",
++                description="Run the Gazebo GUI.",
++            ),
++            DeclareLaunchArgument(
++                "spawn_robot",
++                default_value="true",
++                description="Spawn the robot and start SITL+ROS.",
++            ),
++            DeclareLaunchArgument(
++                "rviz", default_value="true", description="Open RViz."
++            ),
++            gz_sim_server,
++            gz_sim_gui,
++            robot,
++            rviz,
++        ]
++    )
+
+# New file: ardupilot_gz_bringup/launch/robots/iris_nadir.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/robots/iris_nadir.launch.py
+@@ -0,0 +1,268 @@
++# Copyright 2023 ArduPilot.org.
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++"""
++Launch an iris quadcopter in Gazebo and Rviz.
++
++ros2 launch ardupilot_sitl sitl_dds_udp.launch.py
++transport:=udp4
++port:=2019
++synthetic_clock:=True
++wipe:=False
++model:=json
++speedup:=1
++slave:=0
++instance:=0
++defaults:=$(ros2 pkg prefix ardupilot_sitl)
++          /share/ardupilot_sitl/config/default_params/gazebo-iris.parm,
++          $(ros2 pkg prefix ardupilot_sitl)
++          /share/ardupilot_sitl/config/default_params/dds_udp.parm
++sim_address:=127.0.0.1
++master:=tcp:127.0.0.1:5760
++sitl:=127.0.0.1:5501
++"""
++from typing import List
++
++import math
++import os
++import tempfile
++
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchContext
++from launch import LaunchDescription
++
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.actions import OpaqueFunction
++
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++
++def generate_robot_launch_actions(context: LaunchContext, *args, **kwargs):
++    """Launch the robot_state_publisher and ros_gz bridge nodes."""
++    pkg_ardupilot_gazebo = get_package_share_directory("ardupilot_gazebo")
++    pkg_project_bringup = get_package_share_directory("ardupilot_gz_bringup")
++
++    # Load SDF file.
++    sdf_file = os.path.join(
++        pkg_ardupilot_gazebo, "models", "iris_nadir", "model.sdf"
++    )
++    with open(sdf_file, "r") as infp:
++        robot_desc = infp.read()
++
++    # TODO: add model:// => package:// remapping for the iris
++    # and iris_with_gimbal models. Then the ardupilot_gazebo ros2 branch
++    # should no longer be required.
++
++    # Ensure robot has the correct name
++    robot_name = LaunchConfiguration("robot_name").perform(context)
++    robot_desc = robot_desc.replace("<name>iris</name>", f"<name>{robot_name}</name>")
++
++    # Ensure the ArduPilot plugin and SITL have a consistent sim_address
++    sim_address = LaunchConfiguration("sim_address").perform(context)
++    robot_desc = robot_desc.replace(
++        "<fdm_addr>127.0.0.1</fdm_addr>",
++        f"<fdm_addr>{sim_address}</fdm_addr>",
++    )
++
++    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".yaml")
++    sdf_file_modified = temp_file.name
++
++    with open(sdf_file_modified, "w") as temp_file:
++        temp_file.write(robot_desc)
++
++    bridge_config_file = os.path.join(
++        pkg_project_bringup, "config", "iris_nadir_bridge.yaml"
++    )
++
++    robot = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "robot.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "namespace": LaunchConfiguration("namespace"),
++            "use_gz_tf": LaunchConfiguration("use_gz_tf"),
++            "sdf_file": sdf_file_modified,
++            "bridge_config_file": bridge_config_file,
++            "command": "arducopter",
++            "robot_name": robot_name,
++            "world_name": LaunchConfiguration("world_name"),
++            "model": LaunchConfiguration("model"),
++            "defaults": LaunchConfiguration("defaults"),
++            "synthetic_clock": LaunchConfiguration("synthetic_clock"),
++            "sim_address": LaunchConfiguration("sim_address"),
++            "x": LaunchConfiguration("x"),
++            "y": LaunchConfiguration("y"),
++            "z": LaunchConfiguration("z"),
++            "R": LaunchConfiguration("R"),
++            "P": LaunchConfiguration("P"),
++            "Y": LaunchConfiguration("Y"),
++            "instance": LaunchConfiguration("instance"),
++            "sysid": LaunchConfiguration("sysid"),
++            "use_instance_dir": LaunchConfiguration("use_instance_dir"),
++            "use_dds_agent": LaunchConfiguration("use_dds_agent"),
++        }.items(),
++    )
++
++    return [robot]
++
++
++def generate_launch_arguments() -> List[DeclareLaunchArgument]:
++    """Generate a list of launch arguments."""
++    pkg_ardupilot_sitl = get_package_share_directory("ardupilot_sitl")
++    pkg_ardupilot_gazebo = get_package_share_directory("ardupilot_gazebo")
++
++    return [
++        # ros-args
++        DeclareLaunchArgument(
++            "namespace",
++            default_value="",
++            description="Robot namespace.",
++        ),
++        # sitl_dds
++        DeclareLaunchArgument(
++            "model",
++            default_value="json",
++            description="Set simulation model. Set default to 'json' for Gazebo.",
++        ),
++        DeclareLaunchArgument(
++            "defaults",
++            default_value=(
++                os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "copter.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_gazebo,
++                    "config",
++                    "gazebo-iris-gimbal.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "dds_udp.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "dds_use_ns.parm",
++                )
++            ),
++            description="Set path to default params for the iris with DDS.",
++        ),
++        DeclareLaunchArgument(
++            "synthetic_clock",
++            default_value="True",
++        ),
++        DeclareLaunchArgument(
++            "sim_address",
++            default_value="127.0.0.1",
++        ),
++        DeclareLaunchArgument(
++            "instance",
++            default_value="0",
++            description="Set instance of SITL "
++            "(adds 10*instance to all port numbers).",
++        ),
++        DeclareLaunchArgument(
++            "sysid",
++            default_value="",
++            description="Set SYSID_THISMAV.",
++        ),
++        DeclareLaunchArgument(
++            "use_instance_dir",
++            default_value="False",
++            description="If True create instance directories for the eeprom.bin.",
++        ),
++        DeclareLaunchArgument(
++            "use_dds_agent",
++            default_value="True",
++            description="If True launch the micro-ros-agent.",
++        ),
++        # topic_tools_tf
++        DeclareLaunchArgument(
++            "use_gz_tf", default_value="true", description="Use Gazebo TF."
++        ),
++        # Gazebo model launch arguments.
++        DeclareLaunchArgument(
++            "world_name",
++            default_value="runway",
++            description="Name for the world instance.",
++        ),
++        DeclareLaunchArgument(
++            "robot_name",
++            default_value="iris",
++            description="Name for the model instance.",
++        ),
++        DeclareLaunchArgument(
++            "x",
++            default_value="0.0",
++            description="The initial 'x' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "y",
++            default_value="0.0",
++            description="The initial 'y' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "z",
++            default_value="0.2",
++            description="The initial 'z' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "R",
++            default_value="0.0",
++            description="The initial roll angle (radians).",
++        ),
++        DeclareLaunchArgument(
++            "P",
++            default_value="0.0",
++            description="The initial pitch angle (radians).",
++        ),
++        DeclareLaunchArgument(
++            "Y",
++            default_value=f"{math.radians(90)}",
++            description="The initial yaw angle (radians).",
++        ),
++    ]
++
++
++def generate_launch_description() -> LaunchDescription:
++    """Generate a launch description for a iris quadcopter."""
++
++    launch_arguments = generate_launch_arguments()
++
++    return LaunchDescription(
++        launch_arguments + [OpaqueFunction(function=generate_robot_launch_actions)]
++    )
+
+# New file: ardupilot_gz_bringup/launch/robots/r1_rover.launch.py
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/launch/robots/r1_rover.launch.py
+@@ -0,0 +1,293 @@
++# Copyright 2023 ArduPilot.org.
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program. If not, see <https://www.gnu.org/licenses/>.
++
++"""
++Launch an Aion R1 rover in Gazebo and Rviz.
++"""
++from typing import List
++
++import os
++import tempfile
++
++from ament_index_python.packages import get_package_share_directory
++
++from launch import LaunchContext
++from launch import LaunchDescription
++
++from launch.actions import DeclareLaunchArgument
++from launch.actions import IncludeLaunchDescription
++from launch.actions import OpaqueFunction
++
++from launch.launch_description_sources import PythonLaunchDescriptionSource
++from launch.substitutions import LaunchConfiguration
++from launch.substitutions import PathJoinSubstitution
++
++
++def generate_robot_launch_actions(context: LaunchContext, *args, **kwargs):
++    """Launch the robot_state_publisher and ros_gz bridge nodes."""
++    pkg_ardupilot_sitl_models = get_package_share_directory("ardupilot_sitl_models")
++    pkg_project_bringup = get_package_share_directory("ardupilot_gz_bringup")
++
++    # Load SDF file.
++    sdf_file = os.path.join(
++        pkg_ardupilot_sitl_models, "models", "r1_rover", "model.sdf"
++    )
++    with open(sdf_file, "r") as infp:
++        robot_desc = infp.read()
++
++    # Substitute `model://` with `package://` for the sdformat_urdf plugin
++    # used by robot_state_publisher.
++    robot_desc = robot_desc.replace(
++        "model://r1_rover", "package://ardupilot_sitl_models/models/r1_rover"
++    )
++
++    # Ensure the ArduPilot plugin and SITL have a consistent sim_address
++    sim_address = LaunchConfiguration("sim_address").perform(context)
++    robot_desc = robot_desc.replace(
++        "<fdm_addr>127.0.0.1</fdm_addr>",
++        f"<fdm_addr>{sim_address}</fdm_addr>",
++    )
++
++    # Prefix the odometry robot_base_frame so the Gazebo-published odom->base
++    # TF does not collide with other robots sharing the global TF tree.
++    frame_prefix = LaunchConfiguration("frame_prefix").perform(context)
++    if frame_prefix:
++        robot_desc = robot_desc.replace(
++            "<robot_base_frame>base_link</robot_base_frame>",
++            f"<robot_base_frame>{frame_prefix}base_link</robot_base_frame>",
++        )
++        # Keep the lidar scan frame and odom frame in the prefixed TF tree.
++        robot_desc = robot_desc.replace(
++            "<gz_frame_id>base_link</gz_frame_id>",
++            f"<gz_frame_id>{frame_prefix}base_link</gz_frame_id>",
++        )
++        robot_desc = robot_desc.replace(
++            "<optical_frame_id>camera_link</optical_frame_id>",
++            f"<optical_frame_id>{frame_prefix}camera_link</optical_frame_id>",
++        )
++        robot_desc = robot_desc.replace(
++            "<odom_frame>odom</odom_frame>",
++            f"<odom_frame>{frame_prefix}odom</odom_frame>",
++        )
++
++    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".yaml")
++    sdf_file_modified = temp_file.name
++
++    with open(sdf_file_modified, "w") as temp_file:
++        temp_file.write(robot_desc)
++
++    bridge_config_file = os.path.join(
++        pkg_project_bringup, "config", "r1_rover_bridge.yaml"
++    )
++
++    robot = IncludeLaunchDescription(
++        PythonLaunchDescriptionSource(
++            [
++                PathJoinSubstitution(
++                    [
++                        pkg_project_bringup,
++                        "launch",
++                        "robots",
++                        "robot.launch.py",
++                    ]
++                ),
++            ]
++        ),
++        launch_arguments={
++            "namespace": LaunchConfiguration("namespace"),
++            "use_gz_tf": LaunchConfiguration("use_gz_tf"),
++            "tf_topic": LaunchConfiguration("tf_topic"),
++            "tf_static_topic": LaunchConfiguration("tf_static_topic"),
++            "frame_prefix": LaunchConfiguration("frame_prefix"),
++            "sdf_file": sdf_file_modified,
++            "bridge_config_file": bridge_config_file,
++            "command": "ardurover",
++            "robot_name": LaunchConfiguration("robot_name"),
++            "world_name": LaunchConfiguration("world_name"),
++            "model": LaunchConfiguration("model"),
++            "defaults": LaunchConfiguration("defaults"),
++            "synthetic_clock": LaunchConfiguration("synthetic_clock"),
++            "sim_address": LaunchConfiguration("sim_address"),
++            "x": LaunchConfiguration("x"),
++            "y": LaunchConfiguration("y"),
++            "z": LaunchConfiguration("z"),
++            "R": LaunchConfiguration("R"),
++            "P": LaunchConfiguration("P"),
++            "Y": LaunchConfiguration("Y"),
++            "instance": LaunchConfiguration("instance"),
++            "sysid": LaunchConfiguration("sysid"),
++            "use_instance_dir": LaunchConfiguration("use_instance_dir"),
++            "use_dds_agent": LaunchConfiguration("use_dds_agent"),
++        }.items(),
++    )
++
++    return [robot]
++
++
++def generate_launch_arguments() -> List[DeclareLaunchArgument]:
++    """Generate a list of launch arguments."""
++    pkg_ardupilot_sitl = get_package_share_directory("ardupilot_sitl")
++
++    return [
++        # ros-args
++        DeclareLaunchArgument(
++            "namespace",
++            default_value="",
++            description="Robot namespace.",
++        ),
++        # sitl_dds
++        DeclareLaunchArgument(
++            "model",
++            default_value="json",
++            description="Set simulation model. Set default to 'json' for Gazebo.",
++        ),
++        DeclareLaunchArgument(
++            "defaults",
++            default_value=(
++                os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "rover.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "rover-skid.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "dds_udp.parm",
++                )
++                + ","
++                + os.path.join(
++                    pkg_ardupilot_sitl,
++                    "config",
++                    "default_params",
++                    "dds_use_ns.parm",
++                )
++            ),
++            description="Set path to default params for the R1 rover with DDS.",
++        ),
++        DeclareLaunchArgument(
++            "synthetic_clock",
++            default_value="True",
++        ),
++        DeclareLaunchArgument(
++            "sim_address",
++            default_value="127.0.0.1",
++        ),
++        DeclareLaunchArgument(
++            "instance",
++            default_value="0",
++            description="Set instance of SITL "
++            "(adds 10*instance to all port numbers).",
++        ),
++        DeclareLaunchArgument(
++            "sysid",
++            default_value="",
++            description="Set SYSID_THISMAV.",
++        ),
++        DeclareLaunchArgument(
++            "use_instance_dir",
++            default_value="False",
++            description="If True create instance directories for the eeprom.bin.",
++        ),
++        DeclareLaunchArgument(
++            "use_dds_agent",
++            default_value="True",
++            description="If True launch the micro-ros-agent.",
++        ),
++        # topic_tools_tf
++        DeclareLaunchArgument(
++            "use_gz_tf", default_value="true", description="Use Gazebo TF."
++        ),
++        DeclareLaunchArgument(
++            "tf_topic",
++            default_value="tf",
++            description="Topic for /tf. Use an absolute name (e.g. /tf) to "
++            "publish into the global TF tree from a namespaced robot.",
++        ),
++        DeclareLaunchArgument(
++            "tf_static_topic",
++            default_value="tf_static",
++            description="Topic for /tf_static. Use an absolute name (e.g. "
++            "/tf_static) to publish into the global TF tree from a namespaced "
++            "robot.",
++        ),
++        DeclareLaunchArgument(
++            "frame_prefix",
++            default_value="",
++            description="Frame prefix added to all robot frames by "
++            "robot_state_publisher and the odometry publisher. Use a per-robot "
++            "prefix (e.g. 'r1_rover/') to avoid collisions in a shared TF tree.",
++        ),
++        # bridge, spawn_robot
++        DeclareLaunchArgument(
++            "world_name",
++            default_value="my_world",
++            description="Name for the world instance.",
++        ),
++        DeclareLaunchArgument(
++            "robot_name",
++            default_value="r1_rover",
++            description="Name for the model instance.",
++        ),
++        DeclareLaunchArgument(
++            "x",
++            default_value="0.0",
++            description="The initial 'x' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "y",
++            default_value="0.0",
++            description="The initial 'y' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "z",
++            default_value="0.15",
++            description="The initial 'z' position (m).",
++        ),
++        DeclareLaunchArgument(
++            "R",
++            default_value="0.0",
++            description="The initial roll angle (radians).",
++        ),
++        DeclareLaunchArgument(
++            "P",
++            default_value="0.0",
++            description="The initial pitch angle (radians).",
++        ),
++        DeclareLaunchArgument(
++            "Y",
++            default_value="0.0",
++            description="The initial yaw angle (radians).",
++        ),
++    ]
++
++
++def generate_launch_description() -> LaunchDescription:
++    """Generate a launch description for an Aion R1 rover."""
++
++    launch_arguments = generate_launch_arguments()
++
++    return LaunchDescription(
++        launch_arguments + [OpaqueFunction(function=generate_robot_launch_actions)]
++    )
+
+# New file: ardupilot_gz_bringup/rviz/iris_nadir_r1_rover.rviz
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_bringup/rviz/iris_nadir_r1_rover.rviz
+@@ -0,0 +1,282 @@
++Panels:
++  - Class: rviz_common/Displays
++    Help Height: 0
++    Name: Displays
++    Property Tree Widget:
++      Expanded:
++        - /Global Options1
++        - /Iris1
++        - /Rover1
++      Splitter Ratio: 0.5
++    Tree Height: 288
++  - Class: rviz_common/Selection
++    Name: Selection
++  - Class: rviz_common/Tool Properties
++    Expanded:
++      - /2D Goal Pose1
++      - /Publish Point1
++    Name: Tool Properties
++    Splitter Ratio: 0.5886790156364441
++  - Class: rviz_common/Views
++    Expanded:
++      - /Current View1
++    Name: Views
++    Splitter Ratio: 0.5
++  - Class: rviz_common/Time
++    Experimental: false
++    Name: Time
++    SyncMode: 0
++    SyncSource: ""
++Visualization Manager:
++  Class: ""
++  Displays:
++    - Class: rviz_common/Group
++      Displays:
++        - Alpha: 0.5
++          Cell Size: 1
++          Class: rviz_default_plugins/Grid
++          Color: 160; 160; 164
++          Enabled: true
++          Line Style:
++            Line Width: 0.029999999329447746
++            Value: Lines
++          Name: Grid
++          Normal Cell Count: 0
++          Offset:
++            X: 0
++            Y: 0
++            Z: 0
++          Plane: XY
++          Plane Cell Count: 10
++          Reference Frame: <Fixed Frame>
++          Value: true
++        - Class: rviz_default_plugins/Axes
++          Enabled: true
++          Length: 10
++          Name: Axes
++          Radius: 0.05000000074505806
++          Reference Frame: <Fixed Frame>
++          Value: true
++        - Class: rviz_default_plugins/TF
++          Enabled: true
++          Frame Timeout: 15
++          Frames:
++            All Enabled: true
++          Marker Scale: 1
++          Name: TF
++          Show Arrows: true
++          Show Axes: true
++          Show Names: false
++          Update Interval: 0
++          Value: true
++      Enabled: true
++      Name: Global
++    - Class: rviz_common/Group
++      Displays:
++        - Alpha: 1
++          Class: rviz_default_plugins/RobotModel
++          Collision Enabled: false
++          Description File: ""
++          Description Source: Topic
++          Description Topic:
++            Depth: 5
++            Durability Policy: Volatile
++            History Policy: Keep Last
++            Reliability Policy: Reliable
++            Value: robot_description
++          Enabled: true
++          Links:
++            All Links Enabled: true
++            Expand Joint Details: false
++            Expand Link Details: false
++            Expand Tree: false
++            Link Tree Style: Links in Alphabetic Order
++          Mass Properties:
++            Inertia: false
++            Mass: false
++          Name: Iris
++          TF Prefix: ""
++          Update Interval: 0
++          Value: true
++          Visual Enabled: true
++        - Angle Tolerance: 0.10000000149011612
++          Class: rviz_default_plugins/Odometry
++          Covariance:
++            Orientation:
++              Alpha: 0.5
++              Color: 255; 255; 127
++              Color Style: Unique
++              Frame: Local
++              Offset: 1
++              Scale: 1
++              Value: true
++            Position:
++              Alpha: 0.30000001192092896
++              Color: 204; 51; 204
++              Scale: 1
++              Value: true
++            Value: true
++          Enabled: false
++          Keep: 100
++          Name: Odometry
++          Position Tolerance: 0.10000000149011612
++          Shape:
++            Alpha: 1
++            Axes Length: 1
++            Axes Radius: 0.10000000149011612
++            Color: 255; 25; 0
++            Head Length: 0.30000001192092896
++            Head Radius: 0.10000000149011612
++            Shaft Length: 1
++            Shaft Radius: 0.05000000074505806
++            Value: Arrow
++          Topic:
++            Depth: 1
++            Durability Policy: Volatile
++            Filter size: 200
++            History Policy: Keep Last
++            Reliability Policy: Best Effort
++            Value: odometry
++          Value: false
++        - Class: rviz_default_plugins/Image
++          Enabled: true
++          Max Value: 1
++          Median window: 5
++          Min Value: 0
++          Name: Camera
++          Normalize Range: true
++          Topic:
++            Depth: 1
++            Durability Policy: Volatile
++            History Policy: Keep Last
++            Reliability Policy: Best Effort
++            Value: camera/image
++          Value: true
++      Enabled: true
++      Name: Iris
++    - Class: rviz_common/Group
++      Displays:
++        - Alpha: 1
++          Class: rviz_default_plugins/RobotModel
++          Collision Enabled: false
++          Description File: ""
++          Description Source: Topic
++          Description Topic:
++            Depth: 5
++            Durability Policy: Volatile
++            History Policy: Keep Last
++            Reliability Policy: Reliable
++            Value: /r1_rover/robot_description
++          Enabled: true
++          Links:
++            All Links Enabled: true
++            Expand Joint Details: false
++            Expand Link Details: false
++            Expand Tree: false
++            Link Tree Style: Links in Alphabetic Order
++          Mass Properties:
++            Inertia: false
++            Mass: false
++          Name: Rover
++          TF Prefix: ""
++          Update Interval: 0
++          Value: true
++          Visual Enabled: true
++      Enabled: true
++      Name: Rover
++    - Alpha: 0.7
++      Class: rviz_default_plugins/Map
++      Color Scheme: map
++      Draw Behind: true
++      Enabled: true
++      Name: SLAM Map
++      Topic:
++        Depth: 1
++        Durability Policy: Transient Local
++        History Policy: Keep Last
++        Reliability Policy: Reliable
++        Value: /map
++      Update Topic:
++        Depth: 5
++        Durability Policy: Volatile
++        History Policy: Keep Last
++        Reliability Policy: Reliable
++        Value: /map_updates
++      Use Timestamp: false
++      Value: true
++    - Alpha: 1
++      Class: rviz_default_plugins/LaserScan
++      Color: 255; 0; 0
++      Color Transformer: FlatColor
++      Decay Time: 0
++      Enabled: false
++      Invert Rainbow: false
++      Max Color: 255; 255; 255
++      Min Color: 0; 0; 0
++      Name: Rover Scan
++      Position Transformer: XYZ
++      Selectable: true
++      Size (Pixels): 3
++      Size (m): 0.05
++      Style: Flat Squares
++      Topic:
++        Depth: 1
++        Durability Policy: Volatile
++        History Policy: Keep Last
++        Reliability Policy: Best Effort
++        Value: /r1_rover/scan
++      Use Fixed Frame: true
++      Use rainbow: true
++      Value: false
++  Enabled: true
++  Global Options:
++    Background Color: 48; 48; 48
++    Fixed Frame: map
++    Frame Rate: 15
++  Name: root
++  Tools:
++    - Class: rviz_default_plugins/Interact
++      Hide Inactive Objects: true
++    - Class: rviz_default_plugins/MoveCamera
++    - Class: rviz_default_plugins/Select
++    - Class: rviz_default_plugins/FocusCamera
++    - Class: rviz_default_plugins/Measure
++      Line color: 128; 128; 0
++  Transformation:
++    Current:
++      Class: rviz_default_plugins/TF
++  Value: true
++  Views:
++    Current:
++      Class: rviz_default_plugins/Orbit
++      Distance: 8
++      Enable Stereo Rendering:
++        Stereo Eye Separation: 0.05999999865889549
++        Stereo Focal Distance: 1
++        Swap Stereo Eyes: false
++        Value: false
++      Focal Point:
++        X: 0
++        Y: 0
++        Z: 0
++      Focal Shape Fixed Size: true
++      Focal Shape Size: 0.05000000074505806
++      Invert Z Axis: false
++      Name: Current View
++      Near Clip Distance: 0.009999999776482582
++      Pitch: 0.6
++      Target Frame: <Fixed Frame>
++      Value: Orbit (rviz)
++      Yaw: 3.0
++    Saved: ~
++Window Geometry:
++  Displays:
++    collapsed: false
++  Height: 800
++  Hide Left Dock: false
++  Hide Right Dock: false
++  Image:
++    collapsed: false
++  Width: 1400
++  X: 0
++  Y: 38
+
+# New file: ardupilot_gz_gazebo/worlds/my_world.sdf
+--- /dev/null	2026-11-29 16:48:46.923999990 -0600
++++ b/ardupilot_gz_gazebo/worlds/my_world.sdf
+@@ -0,0 +1,184 @@
++<?xml version="1.0" ?>
++<sdf version="1.9">
++  <world name="my_world">
++    <physics name="1ms" type="ignore">
++      <max_step_size>0.001</max_step_size>
++      <real_time_factor>1.0</real_time_factor>
++    </physics>
++
++    <plugin filename="gz-sim-physics-system"
++      name="gz::sim::systems::Physics">
++    </plugin>
++    <plugin
++      filename="gz-sim-sensors-system"
++      name="gz::sim::systems::Sensors">
++      <render_engine>ogre2</render_engine>
++    </plugin>
++    <plugin filename="gz-sim-user-commands-system"
++      name="gz::sim::systems::UserCommands">
++    </plugin>
++    <plugin filename="gz-sim-scene-broadcaster-system"
++      name="gz::sim::systems::SceneBroadcaster">
++    </plugin>
++    <plugin filename="gz-sim-air-pressure-system"
++      name="gz::sim::systems::AirPressure">
++    </plugin>
++    <plugin filename="gz-sim-air-speed-system"
++      name="gz::sim::systems::AirSpeed">
++    </plugin>
++    <plugin filename="gz-sim-altimeter-system"
++      name="gz::sim::systems::Altimeter">
++    </plugin>
++    <plugin filename="gz-sim-imu-system"
++      name="gz::sim::systems::Imu">
++    </plugin>
++    <plugin filename="gz-sim-magnetometer-system"
++      name="gz::sim::systems::Magnetometer">
++    </plugin>
++    <plugin filename="gz-sim-navsat-system"
++      name="gz::sim::systems::NavSat">
++    </plugin>
++
++    <scene>
++      <ambient>1.0 1.0 1.0</ambient>
++      <background>0.8 0.8 0.8</background>
++      <sky></sky>
++    </scene>
++
++    <light type="directional" name="sun">
++      <cast_shadows>true</cast_shadows>
++      <pose>0 0 10 0 0 0</pose>
++      <diffuse>0.8 0.8 0.8 1</diffuse>
++      <specular>0.8 0.8 0.8 1</specular>
++      <attenuation>
++        <range>1000</range>
++        <constant>0.9</constant>
++        <linear>0.01</linear>
++        <quadratic>0.001</quadratic>
++      </attenuation>
++      <direction>-0.5 0.1 -0.9</direction>
++    </light>
++
++    <spherical_coordinates>
++      <latitude_deg>-35.3632621</latitude_deg>
++      <longitude_deg>149.1652374</longitude_deg>
++      <elevation>10.0</elevation>
++      <heading_deg>0</heading_deg>
++      <surface_model>EARTH_WGS84</surface_model>
++    </spherical_coordinates>
++
++    <include>
++      <uri>model://runway</uri>
++        <pose degrees="true">-29 545 0 0 0 363</pose>
++    </include>
++
++    <!-- Red cube (146 mm) -->
++    <model name="cube_red">
++      <static>true</static>
++      <pose>1.0 0.0 0.073 0 0 0</pose>
++      <link name="link">
++        <visual name="visual">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++          <material>
++            <ambient>1 0 0 1</ambient>
++            <diffuse>1 0 0 1</diffuse>
++            <specular>0.1 0.1 0.1 1</specular>
++          </material>
++        </visual>
++        <collision name="collision">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++        </collision>
++      </link>
++    </model>
++
++    <!-- Blue cube (146 mm) -->
++    <model name="cube_blue">
++      <static>true</static>
++      <pose>-1.0 0.0 0.073 0 0 0</pose>
++      <link name="link">
++        <visual name="visual">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++          <material>
++            <ambient>0 0 1 1</ambient>
++            <diffuse>0 0 1 1</diffuse>
++            <specular>0.1 0.1 0.1 1</specular>
++          </material>
++        </visual>
++        <collision name="collision">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++        </collision>
++      </link>
++    </model>
++
++    <!-- Black cube (146 mm) -->
++    <model name="cube_black">
++      <static>true</static>
++      <pose>0.0 1.0 0.073 0 0 0</pose>
++      <link name="link">
++        <visual name="visual">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++          <material>
++            <ambient>0.12 0.12 0.12 1</ambient>
++            <diffuse>0.22 0.22 0.22 1</diffuse>
++            <specular>0.2 0.2 0.2 1</specular>
++          </material>
++        </visual>
++        <collision name="collision">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++        </collision>
++      </link>
++    </model>
++
++    <!-- Yellow cube (146 mm) -->
++    <model name="cube_yellow">
++      <static>true</static>
++      <pose>0.0 -1.0 0.073 0 0 0</pose>
++      <link name="link">
++        <visual name="visual">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++          <material>
++            <ambient>1 1 0 1</ambient>
++            <diffuse>1 1 0 1</diffuse>
++            <specular>0.1 0.1 0.1 1</specular>
++          </material>
++        </visual>
++        <collision name="collision">
++          <geometry>
++            <box>
++              <size>0.146 0.146 0.146</size>
++            </box>
++          </geometry>
++        </collision>
++      </link>
++    </model>
++
++  </world>
++</sdf>
