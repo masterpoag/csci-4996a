@@ -1,0 +1,48 @@
+# https://ardupilot.org/dev/docs/ros2-gazebo.html
+
+
+
+Run the Simulation
+
+
+ros2 launch ardupilot_gz_bringup iris_runway.launch.py
+
+# Custom world
+
+ros2 launch ardupilot_gz_bringup iris_nadir_my_world.launch.py
+
+# Custom world both rover and drone
+ros2 launch ardupilot_gz_bringup iris_nadir_r1_rover_my_world.launch.py
+
+# Connection to rover
+python3 UV/ROS2/rover.py --connection udpin:0.0.0.0:14560 --system-id 2
+
+# Combined drone and rover console
+python3 UV/ROS2/combined_controller.py
+
+
+# Commands: drone arm | drone takeoff METERS | drone move EAST NORTH UP |
+# drone turn DEGREES | drone hover | drone land | rover arm |
+# rover move EAST NORTH | rover hold | ping-rover | quit
+# ping-rover asks before sending the rover to the drone's current GPS position.
+
+Iris Runway (Copter)
+ros2 launch ardupilot_gz_bringup iris_runway.launch.py
+Iris Maze (Copter)
+ros2 launch ardupilot_gz_bringup iris_maze.launch.py
+Multiagent (Copter, Rover and Quadplane)
+ros2 launch ardupilot_gz_bringup multiagent.launch.py
+
+
+# ROS2 Commands
+ros2 topic list # List all information about the drone parts
+ros2 topic echo # Prints out the infomation about the part
+
+# Camera viewer (replace the topic with an Image topic from `ros2 topic list -t`)
+sudo apt install ros-${ROS_DISTRO}-cv-bridge python3-opencv
+ros2 topic list -t
+python3 UV/camera_viewer.py /your/camera/image/topic
+
+
+Cartographer SLAM with ROS 2 in SITL
+https://ardupilot.org/dev/docs/ros2-cartographer-slam.html#ros2-cartographer-slam
