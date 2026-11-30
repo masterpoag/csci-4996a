@@ -4,11 +4,12 @@ set -euo pipefail
 # Applies the sim configuration captured from /home/raytheon.
 # Run from anywhere: ./apply_config.sh [--dry-run]
 #
-# The files/ directory holds paths RELATIVE TO THE HOME FOLDER, for example:
+# The files/ directory holds paths relative to the home folder, for example:
 #   files/ardu_ws/src/ardupilot_gazebo/config/gazebo-iris-gimbal.parm
-#   files/Documents/raytheon-avc-project/UV/ROS2/noGPSMission.py
-# Each file is installed under INSTALL_ROOT (default: $HOME, which must be
-# /home/raytheon). Do not run this script with sudo.
+# Some entries are stored with a leading home/raytheon/ prefix, for example:
+#   files/home/raytheon/Documents/raytheon-avc-project/UV/ROS2/noGPSMission.py
+# The prefix is removed, so both forms install under INSTALL_ROOT (default:
+# $HOME, which must be /home/raytheon). Do not run this script with sudo.
 
 DRY_RUN=0
 if [[ "${1:-}" == "--dry-run" ]]; then
@@ -39,6 +40,7 @@ echo "Installing into: $INSTALL_ROOT"
 copy_file() {
   local src="$1"
   local rel="${src#"$FILES_DIR"/}"
+  rel="${rel#home/raytheon/}"   # accept entries stored as home/raytheon/...
   local dst="$INSTALL_ROOT/$rel"
   if [[ $DRY_RUN -eq 1 ]]; then
     echo "[dry-run] install -D \"$src\" \"$dst\""
@@ -62,7 +64,9 @@ WS="${ARDU_WS:-$INSTALL_ROOT/ardu_ws}"
 if [[ -d "$WS" ]]; then
   echo "Rebuilding ROS workspace at $WS ..."
   # shellcheck disable=SC1091
+  set +u   # ROS setup.bash reads unset variables
   source /opt/ros/humble/setup.bash
+  set -u
   (cd "$WS" && colcon build --packages-select ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo)
   echo "Build complete. Source before running: source $WS/install/setup.bash"
 else
