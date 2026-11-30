@@ -67,6 +67,7 @@ if [[ -d "$WS" ]]; then
   set +u   # ROS setup.bash reads unset variables
   source /opt/ros/humble/setup.bash
   set -u
+  export GZ_VERSION=harmonic
   (cd "$WS" && colcon build --packages-select ardupilot_gazebo ardupilot_sitl_models ardupilot_gz_bringup ardupilot_gz_gazebo)
   echo "Build complete. Source before running: source $WS/install/setup.bash"
 else
