@@ -64,6 +64,10 @@ WS="${ARDU_WS:-$INSTALL_ROOT/ardu_ws}"
 if [[ -d "$WS" ]]; then
   echo "Rebuilding ROS workspace at $WS ..."
   # shellcheck disable=SC1091
+  if ! command -v microxrceddsgen >/dev/null 2>&1; then
+    echo "Warning: microxrceddsgen (Micro-XRCE-DDS-Gen) is not on PATH; building ardupilot_sitl will fail." >&2
+    echo "See the README, Section 2, for how to install it." >&2
+  fi
   set +u   # ROS setup.bash reads unset variables
   source /opt/ros/humble/setup.bash
   set -u
